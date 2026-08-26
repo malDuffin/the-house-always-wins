@@ -1,0 +1,49 @@
+name: Deploy GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx vite build
+        env:
+          GITHUB_PAGES: "1"
+      - name: Resolve static dir
+        id: out
+        run: |
+          for d in dist/client dist .output/public .vercel/output/static; do
+            if [ -d "$d" ]; then
+              echo "dir=$d" >> "$GITHUB_OUTPUT"
+              echo "Using $d"
+              exit 0
+            fi
+          done
+          mkdir -p _site
+          cp README.md _site/index.md
+          echo "dir=_site" >> "$GITHUB_OUTPUT"
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ steps.out.outputs.dir }}
+      - id: deployment
+        uses: actions/deploy-pages@v4

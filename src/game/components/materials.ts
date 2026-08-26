@@ -1,0 +1,22 @@
+/** Shared low-poly color palette — brighter for mobile readability */
+export const colors = {
+  felt: "#157a42",
+  feltDark: "#0e5a30",
+  wood: "#6b3f1d",
+  woodDark: "#3d2412",
+  gold: "#e0b020",
+  brass: "#c9a227",
+  chrome: "#d4d8e0",
+  cream: "#f5f0e6",
+  red: "#d42a48",
+  blue: "#2a6fd4",
+  black: "#222228",
+  green: "#22a85a",
+  dice: "#fffaf2",
+  pip: "#1a1a1e",
+  neon: "#f0c040",
+  carpet: "#241828",
+  wall: "#1c1824",
+  glass: "#88aacc",
+  diamond: "#3a2038",
+} as const;
