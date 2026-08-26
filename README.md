@@ -2,7 +2,9 @@
 
 Manager-floor reset of the [Face For Games](https://www.faceforgames.com) concept. You do not sit at one table. You run a small room.
 
-**Play:** open [`index.html`](./index.html) in a browser (or `npx serve .`).
+**Play live:** [malduffin.github.io/the-house-always-wins](https://malduffin.github.io/the-house-always-wins/)
+
+**Play local:** serve the folder (`npx serve .`) and open [`index.html`](./index.html). ES modules need http(s), not `file://`.
 
 ## Loop
 
@@ -32,3 +34,15 @@ A jackpot or a 7 on the pass line can still happen. That is the point.
 Face For Games pitch: *A two-sided look at gambling. On the floor, yank the lever, throw dice, chase a win. Then flip to the house: rake chips, count the night’s takings, watch how much the players in front of you have really lost.*
 
 This build starts on the house side and lets you jump into the floor.
+
+## Controls
+
+- **Open the floor** on the boot card.
+- **Drag** empty felt to orbit. Pitch is clamped so you cannot flip under the table.
+- **Click a patron or station** to possess.
+- **Esc** or **Back to floor** pops back to the overview.
+- Influence (nudge / lean / any-seven) only weights the bag. Jackpots still hit.
+
+## Lighting
+
+Floor is a bright felt under warm key + cool fill + hanging lamps so stations stay readable in the manager view.
