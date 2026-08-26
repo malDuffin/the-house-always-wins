@@ -9,7 +9,7 @@ import {
 } from "@/game/juice";
 import type { OrbitState } from "@/game/orbit";
 import { quality } from "@/game/quality";
-import { STATIONS } from "@/game/floorMath";
+import { STATIONS, type RouletteBet, type StationId } from "@/game/floorMath";
 import { useGameStore } from "@/game/store";
 import { evaluateGestures } from "@/game/tracking/gestures";
 import type { TrackedFace, TrackedHand, TrackingFrame } from "@/game/tracking/types";
@@ -32,6 +32,7 @@ export function GameWorld({
 }: Props) {
   const view = useGameStore((s) => s.view);
   const possessed = useGameStore((s) => s.possessed);
+  const focusStation = useGameStore((s) => s.focusStation);
   const patrons = useGameStore((s) => s.patrons);
   const phase = useGameStore((s) => s.phase);
   const playSlots = useGameStore((s) => s.playSlots);
@@ -64,11 +65,11 @@ export function GameWorld({
     t: 1,
     seeded: false,
     fromLook: new THREE.Vector3(),
-    fromElev: 7.8,
-    fromDist: 11.4,
-    look: new THREE.Vector3(0, 0.45, 0),
-    elev: 7.8,
-    dist: 11.4,
+    fromElev: 11.2,
+    fromDist: 15.8,
+    look: new THREE.Vector3(0, 0.4, -0.3),
+    elev: 11.2,
+    dist: 15.8,
   });
   const camera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
@@ -87,38 +88,126 @@ export function GameWorld({
       const hits = ray.intersectObjects(scene.children, true);
       const state = useGameStore.getState();
       const current = state.possessed;
+      const here = current
+        ? state.patrons.find((x) => x.id === current)?.station
+        : state.focusStation;
+
+      let hold: number | undefined;
+      let deal = false;
+      let pokerGamble: "full" | "half" | undefined;
+      let pokerHiLo: "higher" | "lower" | undefined;
+      let lever = false;
+      let banditHold: number | undefined;
+      let banditNudge: number | undefined;
+      let banditStart = false;
+      let rouletteBet: RouletteBet | undefined;
+      let rouletteGo = false;
+      let patronId: string | undefined;
+      let station: StationId | undefined;
+      let locked: StationId | undefined;
+
       for (const h of hits) {
+        let foundStation: StationId | undefined;
+        let foundPatron: string | undefined;
+        let foundHold: number | undefined;
+        let foundDeal = false;
+        let foundGamble: "full" | "half" | undefined;
+        let foundHiLo: "higher" | "lower" | undefined;
+        let foundLever = false;
+        let foundBHold: number | undefined;
+        let foundBNudge: number | undefined;
+        let foundBStart = false;
+        let foundRBet: RouletteBet | undefined;
+        let foundRGo = false;
         let o: THREE.Object3D | null = h.object;
         while (o) {
-          if (o.userData.lever && o.userData.station) {
-            const seated = state.patrons.find((x) => x.station === o!.userData.station);
-            if (seated && seated.bank >= 10) {
-              if (seated.id !== current) state.possess(seated.id);
-              state.playSlots();
-            }
-            return;
+          if (typeof o.userData.pokerHold === "number") foundHold = o.userData.pokerHold;
+          if (o.userData.pokerDeal) foundDeal = true;
+          if (o.userData.pokerGamble === "full" || o.userData.pokerGamble === "half") {
+            foundGamble = o.userData.pokerGamble;
           }
+          if (o.userData.pokerHiLo === "higher" || o.userData.pokerHiLo === "lower") {
+            foundHiLo = o.userData.pokerHiLo;
+          }
+          if (o.userData.lever) foundLever = true;
+          if (typeof o.userData.banditHold === "number") foundBHold = o.userData.banditHold;
+          if (typeof o.userData.banditNudge === "number") foundBNudge = o.userData.banditNudge;
+          if (o.userData.banditStart) foundBStart = true;
+          if (o.userData.rouletteBet) foundRBet = o.userData.rouletteBet;
+          if (o.userData.rouletteSpin) foundRGo = true;
+          if (typeof o.userData.patronId === "string") foundPatron = o.userData.patronId;
+          if (typeof o.userData.station === "string") foundStation = o.userData.station as StationId;
           o = o.parent;
         }
+        const hitStation =
+          foundStation ??
+          (foundPatron
+            ? state.patrons.find((x) => x.id === foundPatron)?.station
+            : undefined);
+        const interactive =
+          foundHold != null ||
+          foundDeal ||
+          foundGamble ||
+          foundHiLo ||
+          foundLever ||
+          foundBHold != null ||
+          foundBNudge != null ||
+          foundBStart ||
+          foundRBet ||
+          foundRGo ||
+          foundPatron ||
+          foundStation;
+        if (!interactive) continue;
+        if (locked && hitStation && hitStation !== locked) continue;
+        if (!locked && hitStation) locked = hitStation;
+        if (foundHold != null) hold = foundHold;
+        if (foundDeal) deal = true;
+        if (foundGamble) pokerGamble = foundGamble;
+        if (foundHiLo) pokerHiLo = foundHiLo;
+        if (foundLever) lever = true;
+        if (foundBHold != null) banditHold = foundBHold;
+        if (foundBNudge != null) banditNudge = foundBNudge;
+        if (foundBStart) banditStart = true;
+        if (foundRBet) rouletteBet = foundRBet;
+        if (foundRGo) rouletteGo = true;
+        if (foundPatron) patronId = foundPatron;
+        if (foundStation) station = foundStation;
       }
-      for (const h of hits) {
-        let o: THREE.Object3D | null = h.object;
-        while (o) {
-          const pid = o.userData.patronId as string | undefined;
-          const station = o.userData.station as string | undefined;
-          if (pid && pid !== current) {
-            state.possess(pid);
-            return;
-          }
-          if (station) {
-            const seated = state.patrons.find((x) => x.station === station);
-            if (seated && seated.id !== current) {
-              state.possess(seated.id);
-              return;
-            }
-          }
-          o = o.parent;
-        }
+
+      const destPatron =
+        patronId ??
+        (station
+          ? state.patrons.find((x) => x.station === station && x.bank > 0)?.id
+          : undefined);
+      const destStation =
+        station ??
+        (destPatron
+          ? state.patrons.find((x) => x.id === destPatron)?.station
+          : undefined);
+      const already =
+        (destPatron && destPatron === current) ||
+        (!destPatron && destStation && here === destStation);
+
+      if (!already) {
+        if (destPatron) state.possess(destPatron);
+        else if (destStation) state.goToStation(destStation);
+        return;
+      }
+
+      if (hold != null) state.playPokerHold(hold);
+      else if (pokerHiLo) state.playPokerHiLo(pokerHiLo);
+      else if (pokerGamble) state.playPokerGamble(pokerGamble);
+      else if (deal) {
+        if (state.poker.phase === "dealt") state.playPokerDraw();
+        else if (state.poker.phase === "offer" || state.poker.phase === "gamble") state.playPokerCollect();
+        else state.playPokerDeal();
+      } else if (banditHold != null) state.toggleBanditHold(banditHold);
+      else if (banditNudge != null) state.nudgeBandit(banditNudge);
+      else if (lever || banditStart) state.playSlots();
+      else if (rouletteBet) state.setRouletteWager(rouletteBet);
+      else if (rouletteGo) {
+        if (state.rouletteWager) state.playRoulette();
+        else state.flash("info", "Park a chip first.", 1200, "machine");
       }
     });
     return () => setFloorPicker(null);
@@ -203,12 +292,17 @@ export function GameWorld({
     if (turntableRef.current) turntableRef.current.rotation.y = o.yaw;
 
     if (!inXR) {
-      const st = p ? STATIONS[p.station] : null;
-      if (st) toLook.set(st.pos[0], 0.85, st.pos[2]);
-      else toLook.set(0, 0.45, 0);
-      const toElev = st ? 2.85 : 7.8;
-      const toDist = st ? 4.5 : 11.4;
-      const focusKey = p?.id ?? "floor";
+      const p = patrons.find((x) => x.id === possessed);
+      const stationId = p?.station ?? focusStation;
+      const st = stationId ? STATIONS[stationId] : null;
+      const cabinet = st && (st.kind === "slots" || st.kind === "poker");
+      if (st?.kind === "slots") toLook.set(st.pos[0] + 0.12, 1.18, st.pos[2] + 0.42);
+      else if (st?.kind === "poker") toLook.set(st.pos[0], 1.12, st.pos[2] + 0.46);
+      else if (st) toLook.set(st.pos[0], 0.82, st.pos[2] + 0.12);
+      else toLook.set(0, 0.4, -0.3);
+      const toElev = cabinet ? 0.32 : st ? 0.95 : 11.2;
+      const toDist = cabinet ? 2.45 : st ? 2.85 : 15.8;
+      const focusKey = p?.id ?? (stationId ? `st-${stationId}` : "floor");
       const f = fly.current;
 
       if (!f.seeded) {
@@ -224,6 +318,11 @@ export function GameWorld({
         f.fromDist = f.dist;
         f.key = focusKey;
         f.t = 0;
+        if (st) {
+          oTarget.yaw = 0;
+          oTarget.pitch = 0;
+          oTarget.zoom = 1;
+        }
       }
 
       if (f.t < 1) {
@@ -239,16 +338,20 @@ export function GameWorld({
       }
 
       const look = lookTarget.copy(f.look).applyAxisAngle(yAxis, o.yaw);
-      const zoom = o.zoom || 1;
+      const zoom = st ? Math.max(1, o.zoom || 1) : o.zoom || 1;
       const radius = f.dist * zoom;
       const home = Math.atan2(f.elev, f.dist);
-      const angle = THREE.MathUtils.clamp(home + o.pitch, 0.1, 1.32);
+      const angle = THREE.MathUtils.clamp(
+        home + o.pitch,
+        st ? -0.08 : 0.1,
+        st ? 0.55 : 1.32,
+      );
       const juice = getJuice();
       const sh = shakeOffset(state.clock.elapsedTime);
       camera.position.set(
-        look.x + sh.x + fp.yaw * 0.12,
-        look.y + radius * Math.sin(angle) + sh.y - fp.pitch * 0.08,
-        look.z + radius * Math.cos(angle) + sh.z - juice.punch * 0.1,
+        look.x + sh.x + fp.yaw * 0.08,
+        look.y + radius * Math.sin(angle) + sh.y - fp.pitch * 0.05,
+        look.z + radius * Math.cos(angle) + sh.z - juice.punch * 0.08,
       );
       camera.lookAt(look);
       camera.rotation.z = sh.roll + (face && view === "possess" ? fp.roll * 0.1 : 0);
@@ -263,28 +366,9 @@ export function GameWorld({
 
   return (
     <>
-      <color attach="background" args={["#221c28"]} />
-      <fog attach="fog" args={["#221c28", 22, 42]} />
-      <ambientLight intensity={1.15} color="#fff4e6" />
-      <hemisphereLight args={["#fff6e8", "#3a4a38", 1.0]} />
-      <directionalLight
-        position={[6, 14, 5]}
-        intensity={2.05}
-        color="#fff8ee"
-        castShadow={quality.shadows}
-        shadow-mapSize={[1024, 1024]}
-      />
-      <directionalLight position={[-7, 8, -4]} intensity={0.8} color="#cfe4ff" />
-      <spotLight
-        position={[0, 10, 1.5]}
-        intensity={80}
-        angle={0.85}
-        penumbra={0.4}
-        color="#ffe8b8"
-      />
-      <pointLight position={[-5.2, 3.6, 2.2]} intensity={22} color="#8ad8ff" distance={20} />
-      <pointLight position={[5.2, 3.6, -2.2]} intensity={20} color="#ff8a62" distance={20} />
-      <pointLight position={[0, 4.4, 0]} intensity={26} color="#ffe8a0" distance={16} />
+      <color attach="background" args={["#1c1622"]} />
+      <fog attach="fog" args={["#1c1622", 16, 38]} />
+      <AmbientRig />
 
       <group ref={turntableRef}>
         <CasinoRoom hideTable />
@@ -313,6 +397,73 @@ export function GameWorld({
           toneMapped={false}
         />
       </mesh>
+    </>
+  );
+}
+
+function AmbientRig() {
+  const amb = useRef<THREE.AmbientLight>(null);
+  const hemi = useRef<THREE.HemisphereLight>(null);
+  const key = useRef<THREE.DirectionalLight>(null);
+  const fill = useRef<THREE.DirectionalLight>(null);
+  const gold = useRef<THREE.PointLight>(null);
+  const cyan = useRef<THREE.PointLight>(null);
+  const rose = useRef<THREE.PointLight>(null);
+  const spot = useRef<THREE.SpotLight>(null);
+  const fogCol = useMemo(() => new THREE.Color("#1c1622"), []);
+  const skyCol = useMemo(() => new THREE.Color("#fff6e8"), []);
+  const groundCol = useMemo(() => new THREE.Color("#3a2444"), []);
+
+  useFrame(({ clock, scene }) => {
+    const t = clock.elapsedTime;
+    const breathe = 0.5 + 0.5 * Math.sin(t * 0.32);
+    const flicker = 0.94 + 0.06 * Math.sin(t * 13.1) * Math.sin(t * 7.7);
+    if (amb.current) amb.current.intensity = 0.62 + breathe * 0.22;
+    if (hemi.current) {
+      skyCol.setHSL(0.08 + 0.02 * Math.sin(t * 0.21), 0.35, 0.92);
+      groundCol.setHSL(0.9 + 0.04 * Math.sin(t * 0.17 + 1), 0.28, 0.22);
+      hemi.current.color.copy(skyCol);
+      hemi.current.groundColor.copy(groundCol);
+      hemi.current.intensity = 0.72 + breathe * 0.18;
+    }
+    if (key.current) key.current.intensity = 1.55 + breathe * 0.25;
+    if (fill.current) fill.current.intensity = 0.45 + 0.2 * Math.sin(t * 0.4 + 0.8);
+    if (spot.current) spot.current.intensity = (55 + 18 * Math.sin(t * 0.55)) * flicker;
+    if (gold.current) gold.current.intensity = (16 + 9 * Math.sin(t * 0.7)) * flicker;
+    if (cyan.current) cyan.current.intensity = 10 + 7 * Math.sin(t * 0.48 + 1.4);
+    if (rose.current) rose.current.intensity = 11 + 8 * Math.sin(t * 0.62 + 2.2);
+    const f = scene.fog;
+    if (f && "color" in f) {
+      fogCol.setHSL(0.86, 0.18, 0.11 + 0.03 * breathe);
+      (f as THREE.Fog).color.copy(fogCol);
+    }
+  });
+
+  return (
+    <>
+      <ambientLight ref={amb} intensity={0.75} color="#f4e8d4" />
+      <hemisphereLight ref={hemi} args={["#fff4e4", "#3a2444", 0.85]} />
+      <directionalLight
+        ref={key}
+        position={[6, 14, 5]}
+        intensity={1.7}
+        color="#fff6ea"
+        castShadow={quality.shadows}
+        shadow-mapSize={[1024, 1024]}
+      />
+      <directionalLight ref={fill} position={[-8, 6, -3]} intensity={0.55} color="#8ec8ff" />
+      <spotLight
+        ref={spot}
+        position={[0, 10, 1.2]}
+        intensity={65}
+        angle={0.9}
+        penumbra={0.55}
+        color="#ffe2b0"
+        distance={28}
+      />
+      <pointLight ref={gold} position={[0, 4.2, 0.4]} intensity={18} color="#ffd27a" distance={14} />
+      <pointLight ref={cyan} position={[-5.4, 3.4, 2.4]} intensity={12} color="#6ad0ff" distance={16} />
+      <pointLight ref={rose} position={[5.2, 3.2, -1.8]} intensity={12} color="#ff6a7a" distance={16} />
     </>
   );
 }

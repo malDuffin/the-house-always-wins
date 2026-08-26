@@ -24,7 +24,7 @@ export function StartScreen({
   if (phase !== "menu") return null;
 
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[radial-gradient(ellipse_at_center,rgba(13,79,43,0.35)_0%,#0a0b10_65%)] p-4">
+    <div className="absolute inset-0 z-30 overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_center,rgba(13,79,43,0.35)_0%,#0a0b10_65%)]">
       <div
         className="pointer-events-none absolute inset-0 opacity-40"
         style={{
@@ -32,8 +32,11 @@ export function StartScreen({
             "radial-gradient(circle at 50% 20%, rgba(212,160,23,0.18), transparent 50%)",
         }}
       />
-
-      <GlassPanel className="relative w-full max-w-md px-6 py-8 sm:px-8 sm:py-10">
+      <div className="relative flex min-h-full items-center justify-center p-4">
+        <GlassPanel
+          className="relative w-full max-w-md px-6 py-8 sm:px-8 sm:py-10"
+          style={{ maxHeight: "calc(100dvh - 2rem)", overflowY: "auto" }}
+        >
         <p className="text-[10px] uppercase tracking-[0.18em] text-muted">Manager view</p>
         <h1
           className="mt-1 text-3xl font-semibold tracking-wide text-fg sm:text-4xl"
@@ -74,7 +77,9 @@ export function StartScreen({
         <p className="mb-4 text-xs leading-relaxed text-muted">
           Daily nut {fmtMoney(NUT)} · opening float $2,000 · slots legal RTP 80–98%
           (published 92%) · American roulette 5.26% · craps pass 1.41%. Override the
-          Board floor and a random inspection might miss it — or padlock you.
+          Board floor and a random inspection might miss it — or padlock you. If the
+          cage goes light, First National might wire a loan. The sharks always will.
+          Take their wash and street cash walks through the tables — and you do not get to walk away.
         </p>
 
         <div className="mb-4 grid gap-2 text-left text-xs text-muted sm:text-sm">
@@ -116,6 +121,7 @@ export function StartScreen({
           )}
         </div>
       </GlassPanel>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { NUT, OPENING_FLOAT, fmtMoney } from "@/game/floorMath";
+import { NUT, OPENING_FLOAT, fmtMoney, ghostWage } from "@/game/floorMath";
 import { useGameStore } from "@/game/store";
 import { GlassPanel } from "./LiquidGlass";
 
@@ -7,26 +7,29 @@ export function NightLedger() {
   const grossIn = useGameStore((s) => s.grossIn);
   const grossOut = useGameStore((s) => s.grossOut);
   const houseBank = useGameStore((s) => s.houseBank);
+  const wash = useGameStore((s) => s.wash);
   const winFlash = useGameStore((s) => s.winFlash);
   const flash = winFlash > 0 && performance.now() - winFlash < 900;
 
+  const bills = NUT + ghostWage(wash);
   const pnl = houseBank - OPENING_FLOAT;
-  const need = Math.max(0, NUT - take);
-  const profit = Math.max(0, take - NUT);
-  const scale = Math.max(NUT * 1.2, take, grossIn, 1);
-  const nutX = (NUT / scale) * 100;
-  const coveredW = (Math.min(take, NUT) / scale) * 100;
-  const profitW = (Math.max(0, take - NUT) / scale) * 100;
+  const need = Math.max(0, bills - take);
+  const profit = Math.max(0, take - bills);
+  const scale = Math.max(bills * 1.2, take, grossIn, 1);
+  const nutX = (bills / scale) * 100;
+  const coveredW = (Math.min(take, bills) / scale) * 100;
+  const profitW = (Math.max(0, take - bills) / scale) * 100;
   const inW = (grossIn / scale) * 100;
   const outW = (grossOut / scale) * 100;
-  const covered = take >= NUT;
+  const covered = take >= bills;
 
   return (
     <GlassPanel className={`px-3 py-2.5 sm:px-4 sm:py-3 ${flash ? "win-flash" : ""}`}>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
         <p className="text-[10px] uppercase tracking-[0.18em] text-muted">Night ledger</p>
         <p className="text-[10px] text-muted">
-          Nut {fmtMoney(NUT)} · {Math.min(100, Math.round((take / NUT) * 100))}% covered
+          Nut {fmtMoney(bills)}
+          {wash !== "none" ? " inc. ghost" : ""} · {Math.min(100, Math.round((take / bills) * 100))}% covered
         </p>
       </div>
 
@@ -41,7 +44,7 @@ export function NightLedger() {
         viewBox="0 0 100 18"
         className="h-[42px] w-full overflow-visible"
         role="img"
-        aria-label={`Take ${fmtMoney(take)} against nut ${fmtMoney(NUT)}`}
+        aria-label={`Take ${fmtMoney(take)} against nut ${fmtMoney(bills)}`}
       >
         <rect x="0" y="6" width="100" height="6" rx="3" fill="rgba(244,240,232,0.08)" />
         <rect

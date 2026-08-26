@@ -7,6 +7,9 @@ export function TouchControls() {
   const popOut = useGameStore((s) => s.popOut);
   const playSlots = useGameStore((s) => s.playSlots);
   const playCraps = useGameStore((s) => s.playCraps);
+  const playPokerDeal = useGameStore((s) => s.playPokerDeal);
+  const playPokerDraw = useGameStore((s) => s.playPokerDraw);
+  const poker = useGameStore((s) => s.poker);
   const possessed = useGameStore((s) => s.possessed);
   const patrons = useGameStore((s) => s.patrons);
   const trackingMode = useGameStore((s) => s.trackingMode);
@@ -27,6 +30,10 @@ export function TouchControls() {
       if (e.code === "Space" || e.code === "KeyL") {
         e.preventDefault();
         if (p.station.startsWith("slot")) playSlots();
+        if (p.station === "poker") {
+          if (poker.phase === "dealt") playPokerDraw();
+          else playPokerDeal();
+        }
       }
       if (e.code === "KeyD" || e.code === "KeyT") {
         e.preventDefault();
@@ -35,7 +42,7 @@ export function TouchControls() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, trackingMode, view, popOut, playSlots, playCraps, possessed, patrons]);
+  }, [phase, trackingMode, view, popOut, playSlots, playCraps, playPokerDeal, playPokerDraw, poker.phase, possessed, patrons]);
 
   return null;
 }

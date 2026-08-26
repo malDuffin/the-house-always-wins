@@ -7,13 +7,21 @@ import { colors } from "./materials";
 
 export function CasinoRoom({ hideTable = false }: { hideTable?: boolean } = {}) {
   const neonPulse = useRef(0);
-  const neonMat = useRef<THREE.MeshStandardMaterial>(null);
   const signMat = useRef<THREE.MeshStandardMaterial>(null);
+  const wash = useRef<THREE.PointLight>(null);
+  const bulbs = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
 
   useFrame(({ clock }) => {
-    neonPulse.current = 0.7 + Math.sin(clock.elapsedTime * 2.2) * 0.25;
-    if (neonMat.current) neonMat.current.emissiveIntensity = 0.5 + neonPulse.current;
-    if (signMat.current) signMat.current.emissiveIntensity = 0.9 + neonPulse.current * 0.5;
+    const t = clock.elapsedTime;
+    neonPulse.current = 0.75 + Math.sin(t * 2.05) * 0.28 + Math.sin(t * 7.4) * 0.06;
+    if (signMat.current) signMat.current.emissiveIntensity = 0.85 + neonPulse.current * 0.55;
+    if (wash.current) wash.current.intensity = 8 + neonPulse.current * 10;
+    const chase = Math.floor(t * 7) % 14;
+    bulbs.current.forEach((m, i) => {
+      if (!m) return;
+      const d = Math.min((i - chase + 14) % 14, (chase - i + 14) % 14);
+      m.emissiveIntensity = d === 0 ? 2.1 : d === 1 ? 1.15 : d === 2 ? 0.55 : 0.22;
+    });
   });
 
   const lampPositions = useMemo(
@@ -88,15 +96,25 @@ export function CasinoRoom({ hideTable = false }: { hideTable?: boolean } = {}) 
         </mesh>
         {/* Low-poly letter blocks spelling HOUSE */}
         <NeonLetters />
-        {/* Marquee bulbs */}
+        <pointLight
+          ref={wash}
+          position={[0, 0, 0.8]}
+          color="#ff3355"
+          intensity={14}
+          distance={9}
+          decay={2}
+        />
         {Array.from({ length: 14 }).map((_, i) => (
           <mesh key={i} position={[-1.35 + i * 0.21, 0.42, 0.12]}>
             <sphereGeometry args={[0.04, 8, 6]} />
             <meshStandardMaterial
-              ref={i === 0 ? neonMat : undefined}
+              ref={(m) => {
+                bulbs.current[i] = m;
+              }}
               color="#ffcc66"
               emissive="#ffaa33"
               emissiveIntensity={1.1}
+              toneMapped={false}
             />
           </mesh>
         ))}
@@ -106,13 +124,6 @@ export function CasinoRoom({ hideTable = false }: { hideTable?: boolean } = {}) 
       {lampPositions.map((p, i) => (
         <PendantLamp key={i} position={p} main={i === 4} />
       ))}
-
-      {/* Columns with gold capitals — fade if they sit on the shot */}
-      {([-3.5, 3.5] as const).map((x) =>
-        ([-2.2, 2.2] as const).map((z) => (
-          <OccludingColumn key={`${x}-${z}`} position={[x, 0, z]} />
-        )),
-      )}
 
       {/* Side cocktail tables for depth */}
       {!hideTable && <SideProp position={[-3.2, 0, 0.5]} />}
@@ -181,26 +192,6 @@ function useShotFade(radius = 0.55) {
     if (m && !mats.current.includes(m)) mats.current.push(m);
   };
   return { root, bind };
-}
-
-function OccludingColumn({ position }: { position: [number, number, number] }) {
-  const { root, bind } = useShotFade(0.6);
-  return (
-    <group ref={root} position={position}>
-      <mesh position={[0, 1.6, 0]} castShadow>
-        <cylinderGeometry args={[0.16, 0.2, 3.2, 10]} />
-        <meshStandardMaterial ref={bind} color="#2a1a12" roughness={0.7} metalness={0.1} />
-      </mesh>
-      <mesh position={[0, 3.25, 0]}>
-        <cylinderGeometry args={[0.28, 0.2, 0.18, 10]} />
-        <meshStandardMaterial ref={bind} color={colors.gold} roughness={0.28} metalness={0.92} />
-      </mesh>
-      <mesh position={[0, 0.08, 0]}>
-        <cylinderGeometry args={[0.26, 0.26, 0.16, 10]} />
-        <meshStandardMaterial ref={bind} color={colors.gold} roughness={0.35} metalness={0.85} />
-      </mesh>
-    </group>
-  );
 }
 
 function NeonLetters() {
@@ -286,6 +277,17 @@ function PendantLamp({
   main?: boolean;
 }) {
   const { root, bind } = useShotFade(0.5);
+  const glow = useRef<THREE.MeshBasicMaterial>(null);
+  const pool = useRef<THREE.MeshBasicMaterial>(null);
+  const shaft = useRef<THREE.MeshBasicMaterial>(null);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + position[0] * 0.4;
+    const pulse = 0.85 + 0.15 * Math.sin(t * 1.7) + 0.05 * Math.sin(t * 9.3);
+    if (glow.current) glow.current.opacity = (main ? 0.22 : 0.14) * pulse;
+    if (pool.current) pool.current.opacity = (main ? 0.16 : 0.1) * pulse;
+    if (shaft.current) shaft.current.opacity = (main ? 0.055 : 0.035) * pulse;
+  });
+  const showShaft = quality.tier !== "low";
   return (
     <group ref={root} position={position}>
       <mesh>
@@ -303,6 +305,42 @@ function PendantLamp({
           toneMapped={false}
         />
       </mesh>
+      <mesh position={[0, -0.35, 0]}>
+        <sphereGeometry args={[main ? 0.42 : 0.26, 12, 8]} />
+        <meshBasicMaterial
+          ref={glow}
+          color="#ffe2a8"
+          transparent
+          opacity={0.18}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02 - position[1], 0]}>
+        <circleGeometry args={[main ? 1.7 : 1.15, 20]} />
+        <meshBasicMaterial
+          ref={pool}
+          color="#ffd090"
+          transparent
+          opacity={0.12}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+      {showShaft && (
+        <mesh position={[0, -1.15, 0]} rotation={[Math.PI, 0, 0]}>
+          <coneGeometry args={[main ? 1.35 : 0.9, 2.3, 10, 1, true]} />
+          <meshBasicMaterial
+            ref={shaft}
+            color="#ffe6b8"
+            transparent
+            opacity={0.045}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+            toneMapped={false}
+          />
+        </mesh>
+      )}
       <pointLight
         intensity={main ? (quality.tier === "low" ? 0.9 : 1.6) : 0.55}
         distance={main ? 7 : 4.5}

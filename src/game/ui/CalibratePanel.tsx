@@ -1,7 +1,10 @@
 import { ShieldAlert, Unlock } from "lucide-react";
 import {
+  BANDIT_RANGE,
+  banditPanels,
   RTP_SPEC,
   STATIONS,
+  type BanditSpec,
   type StationId,
   catchChance,
   holdPct,
@@ -12,7 +15,7 @@ import { unlockAudio } from "@/game/juice";
 import { useGameStore } from "@/game/store";
 import { GlassButton, GlassPanel } from "./LiquidGlass";
 
-const ORDER: StationId[] = ["slotA", "slotB", "craps", "roulette"];
+const ORDER: StationId[] = ["slotA", "slotB", "poker", "craps", "roulette"];
 
 export function CalibratePanel() {
   const phase = useGameStore((s) => s.phase);
@@ -22,6 +25,8 @@ export function CalibratePanel() {
   const ended = useGameStore((s) => s.ended);
   const stationRtp = useGameStore((s) => s.stationRtp);
   const setStationRtp = useGameStore((s) => s.setStationRtp);
+  const banditSpec = useGameStore((s) => s.banditSpec);
+  const setBanditSpec = useGameStore((s) => s.setBanditSpec);
   const overrideUnlocked = useGameStore((s) => s.overrideUnlocked);
   const setOverrideUnlocked = useGameStore((s) => s.setOverrideUnlocked);
   const citations = useGameStore((s) => s.citations);
@@ -93,13 +98,21 @@ export function CalibratePanel() {
 
       <div className="flex flex-col gap-3">
         {ORDER.map((id) => (
-          <MeterRow
-            key={id}
-            id={id}
-            rtp={stationRtp[id]}
-            allowIllegal={overrideUnlocked}
-            onChange={(v) => setStationRtp(id, v)}
-          />
+          <div key={id}>
+            <MeterRow
+              id={id}
+              rtp={stationRtp[id]}
+              allowIllegal={overrideUnlocked}
+              onChange={(v) => setStationRtp(id, v)}
+            />
+            {(id === "slotA" || id === "slotB") && (
+              <BanditLayout
+                id={id}
+                spec={banditSpec[id]}
+                onChange={(patch) => setBanditSpec(id, patch)}
+              />
+            )}
+          </div>
         ))}
       </div>
 
@@ -186,5 +199,93 @@ function MeterRow({
         </div>
       )}
     </div>
+  );
+}
+
+function BanditLayout({
+  id,
+  spec,
+  onChange,
+}: {
+  id: "slotA" | "slotB";
+  spec: BanditSpec;
+  onChange: (patch: Partial<BanditSpec>) => void;
+}) {
+  const panels = banditPanels(spec);
+  const combos = spec.stops ** spec.reels;
+  return (
+    <div className="mt-1.5 rounded-xl border border-white/10 bg-black/25 px-3 py-2.5">
+      <p className="text-[10px] uppercase tracking-[0.14em] text-muted">
+        Reel strip · {STATIONS[id].title}
+      </p>
+      <p className="mt-0.5 text-[11px] leading-snug text-muted">
+        Liberty Bell was 3×10. Mills 20-stop from 1931. Classic steppers 20–22.
+        Video fives run 30–40 virtual — drums here stay 8–24 so the faces stay readable.
+      </p>
+      <MiniSlider
+        label="Wheels"
+        value={spec.reels}
+        min={BANDIT_RANGE.reels.min}
+        max={BANDIT_RANGE.reels.max}
+        note="3 classic · 5 video"
+        onChange={(v) => onChange({ reels: v })}
+      />
+      <MiniSlider
+        label="Stops / wheel"
+        value={spec.stops}
+        min={BANDIT_RANGE.stops.min}
+        max={BANDIT_RANGE.stops.max}
+        note="panels on each drum"
+        onChange={(v) => onChange({ stops: v })}
+      />
+      <MiniSlider
+        label="Symbol kinds"
+        value={spec.kinds}
+        min={BANDIT_RANGE.kinds.min}
+        max={BANDIT_RANGE.kinds.max}
+        note="distinct icons in the pool"
+        onChange={(v) => onChange({ kinds: v })}
+      />
+      <p className="mt-1.5 text-[11px] tabular-nums text-fg">
+        {panels} panels on the machine · {combos.toLocaleString()} stop combinations
+      </p>
+    </div>
+  );
+}
+
+function MiniSlider({
+  label,
+  value,
+  min,
+  max,
+  note,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  note: string;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <label className="mt-2 block">
+      <span className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="text-muted">{label}</span>
+        <span className="tabular-nums text-fg">
+          {value} <span className="text-muted">· {note}</span>
+        </span>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="meter-slider mt-1"
+        aria-label={label}
+      />
+    </label>
   );
 }

@@ -30,10 +30,20 @@ export function GameCanvas({ trackingFrameRef, onGlReady, onFloorReady }: Props)
   const orbitRef = useRef<OrbitState>({ yaw: 0, pitch: 0, zoom: 1 });
   const lookDragging = useRef(false);
   const lastDrag = useRef<{ x: number; y: number } | null>(null);
+  const downAt = useRef<{ x: number; y: number } | null>(null);
   const dragMoved = useRef(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinchStart = useRef<{ dist: number; zoom: number } | null>(null);
   const phase = useGameStore((s) => s.phase);
+  const view = useGameStore((s) => s.view);
+
+  useEffect(() => {
+    if (phase === "playing" && view === "floor") {
+      orbitRef.current.yaw = 0;
+      orbitRef.current.pitch = 0;
+      orbitRef.current.zoom = 1;
+    }
+  }, [phase]);
   const glNotified = useRef(false);
   const floorNotified = useRef(false);
   const [xr, setXr] = useState<XrKit | null>(null);
@@ -83,7 +93,9 @@ export function GameCanvas({ trackingFrameRef, onGlReady, onFloorReady }: Props)
         const dx = px - lastDrag.current.x;
         const dy = py - lastDrag.current.y;
         lastDrag.current = { x: px, y: py };
-        if (Math.hypot(dx, dy) > 3) dragMoved.current = true;
+        if (downAt.current && Math.hypot(px - downAt.current.x, py - downAt.current.y) > 14) {
+          dragMoved.current = true;
+        }
         orbitRef.current.yaw += dx * 0.0065;
         orbitRef.current.pitch = clampPitch(orbitRef.current.pitch + dy * 0.0045);
       }
@@ -109,6 +121,7 @@ export function GameCanvas({ trackingFrameRef, onGlReady, onFloorReady }: Props)
       dragMoved.current = false;
       const { px, py } = normFromEvent(e);
       lastDrag.current = { x: px, y: py };
+      downAt.current = { x: px, y: py };
       try {
         el.setPointerCapture(e.pointerId);
       } catch {
@@ -194,7 +207,7 @@ export function GameCanvas({ trackingFrameRef, onGlReady, onFloorReady }: Props)
           preserveDrawingBuffer: true,
           failIfMajorPerformanceCaveat: false,
         }}
-        camera={{ position: [0, 7.8, 11.4], fov: 42, near: 0.05, far: 80 }}
+        camera={{ position: [0, 11.2, 15.8], fov: 48, near: 0.05, far: 90 }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.4;

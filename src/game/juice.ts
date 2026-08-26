@@ -44,19 +44,15 @@ const state: JuiceState = {
   reducedMotion: false,
 };
 
-let audioCtx: AudioContext | null = null;
+import { sfx } from "@/game/audio";
+
+export { unlockAudio, sfx, startFloorMusic, stopFloorMusic, setMusicOn, isMusicOn } from "@/game/audio";
 
 export function initJuice() {
   if (typeof window === "undefined") return;
   state.reducedMotion = window.matchMedia?.(
     "(prefers-reduced-motion: reduce)",
   ).matches;
-}
-
-export function unlockAudio() {
-  if (typeof window === "undefined") return;
-  if (!audioCtx) audioCtx = new AudioContext();
-  if (audioCtx.state === "suspended") void audioCtx.resume();
 }
 
 export function getJuice() {
@@ -145,102 +141,6 @@ export function shakeOffset(t: number): { x: number; y: number; z: number; roll:
   };
 }
 
-function tone(
-  freq: number,
-  dur: number,
-  type: OscillatorType,
-  gain = 0.08,
-  when = 0,
-) {
-  if (!audioCtx) return;
-  const t0 = audioCtx.currentTime + when;
-  const osc = audioCtx.createOscillator();
-  const g = audioCtx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, t0);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  osc.connect(g);
-  g.connect(audioCtx.destination);
-  osc.start(t0);
-  osc.stop(t0 + dur + 0.02);
-}
-
-function noiseBurst(dur: number, gain = 0.05) {
-  if (!audioCtx) return;
-  const n = Math.floor(audioCtx.sampleRate * dur);
-  const buf = audioCtx.createBuffer(1, n, audioCtx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n);
-  const src = audioCtx.createBufferSource();
-  src.buffer = buf;
-  const g = audioCtx.createGain();
-  const f = audioCtx.createBiquadFilter();
-  f.type = "bandpass";
-  f.frequency.value = 1200;
-  g.gain.value = gain;
-  src.connect(f);
-  f.connect(g);
-  g.connect(audioCtx.destination);
-  src.start();
-}
-
-export const sfx = {
-  lever() {
-    unlockAudio();
-    tone(180, 0.08, "square", 0.05);
-    tone(90, 0.18, "sawtooth", 0.04, 0.05);
-    noiseBurst(0.12, 0.04);
-  },
-  spin() {
-    unlockAudio();
-    for (let i = 0; i < 6; i++) {
-      tone(220 + i * 40, 0.06, "triangle", 0.03, i * 0.05);
-    }
-  },
-  win(big = false) {
-    unlockAudio();
-    const base = big ? 440 : 330;
-    tone(base, 0.12, "sine", 0.07);
-    tone(base * 1.25, 0.14, "sine", 0.06, 0.08);
-    tone(base * 1.5, 0.2, "triangle", 0.05, 0.16);
-    if (big) tone(base * 2, 0.25, "sine", 0.04, 0.22);
-  },
-  lose() {
-    unlockAudio();
-    tone(220, 0.15, "sawtooth", 0.04);
-    tone(140, 0.22, "triangle", 0.05, 0.08);
-  },
-  dice() {
-    unlockAudio();
-    noiseBurst(0.08, 0.06);
-    tone(500, 0.05, "square", 0.03);
-    tone(280, 0.1, "triangle", 0.04, 0.04);
-  },
-  chip() {
-    unlockAudio();
-    tone(880, 0.04, "sine", 0.035);
-    tone(1200, 0.05, "triangle", 0.025, 0.03);
-  },
-  rake() {
-    unlockAudio();
-    noiseBurst(0.15, 0.035);
-    tone(160, 0.12, "sawtooth", 0.03);
-  },
-  click() {
-    unlockAudio();
-    tone(640, 0.03, "square", 0.025);
-  },
-  caught() {
-    unlockAudio();
-    tone(160, 0.18, "sawtooth", 0.07);
-    tone(90, 0.28, "square", 0.05, 0.08);
-    tone(70, 0.4, "triangle", 0.06, 0.18);
-    noiseBurst(0.22, 0.05);
-  },
-};
-
 export function juiceWin(amount: number, pos = { x: 0.2, y: 1.1, z: 0.1 }) {
   const big = amount >= 50;
   addTrauma(big ? 0.75 : 0.45);
@@ -264,7 +164,7 @@ export function juiceLoss(amount: number, pos = { x: 0.2, y: 1.1, z: 0.1 }) {
 export function juiceSlotSpin() {
   addTrauma(0.15);
   sfx.lever();
-  sfx.spin();
+  sfx.reels();
 }
 
 export function juiceDiceThrow() {
