@@ -2,6 +2,8 @@
 
 Night Shift: a 3D casino floor manager. Cover the **$830 daily nut**. Possess AI patrons on slots, craps, and American roulette. Calibrate RTP within Board limits, or override it and hope the inspector misses you.
 
+First prototype video (26 August 2026): [watch on X](https://x.com/FaceForGames/status/2092712423266361424)
+
 **Play:** [malduffin.github.io/the-house-always-wins](https://malduffin.github.io/the-house-always-wins/)
 
 The GitHub Pages URL is listed here, but at the time of writing it returns 404. Run the game locally with the commands below.
