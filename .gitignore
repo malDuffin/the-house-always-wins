@@ -16,7 +16,6 @@ screenshots/
 test-results/
 .project_id
 .grok/
-AGENTS.md
 AGENTS.project.md
 playwright-report/
 coverage/
